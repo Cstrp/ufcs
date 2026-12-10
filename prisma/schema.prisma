@@ -1,0 +1,83 @@
+// ufcs storage backend data model.
+
+
+generator client {
+    provider            = "prisma-client"
+    output              = "../src/generated/prisma"
+    importFileExtension = ""
+}
+
+datasource db {
+    provider = "sqlite"
+}
+
+model Storage {
+    id        String   @id @default(uuid())
+    name      String   @unique
+    chatId    BigInt   @unique @map("chat_id")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    files          File[]
+    storageWorkers StorageWorker[]
+
+    @@map("storages")
+}
+
+model File {
+    id         String   @id @default(uuid())
+    path       String
+    size       BigInt   @default(0)
+    storageId  String   @map("storage_id")
+    isUploaded Boolean  @default(false) @map("is_uploaded")
+    createdAt  DateTime @default(now()) @map("created_at")
+    updatedAt  DateTime @updatedAt @map("updated_at")
+
+    storage Storage     @relation(fields: [storageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    chunks  FileChunk[]
+
+    @@unique([path, storageId])
+    @@index([storageId, path])
+    @@map("files")
+}
+
+model FileChunk {
+    id               String   @id @default(uuid())
+    fileId           String   @map("file_id")
+    telegramFileId   String   @map("telegram_file_id")
+    telegramMessageId Int?    @map("telegram_message_id")
+    position         Int
+    createdAt        DateTime @default(now()) @map("created_at")
+
+    file File @relation(fields: [fileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@unique([fileId, position])
+    @@index([fileId])
+    @@map("file_chunks")
+}
+
+model StorageWorker {
+    id        String   @id @default(uuid())
+    name      String   @unique
+    token     String   @unique
+    storageId String?  @map("storage_id")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    storage Storage?             @relation(fields: [storageId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    usages  StorageWorkerUsage[]
+
+    @@index([storageId])
+    @@map("storage_workers")
+}
+
+model StorageWorkerUsage {
+    id              String   @id @default(uuid())
+    storageWorkerId String   @map("storage_worker_id")
+    dt              DateTime @default(now())
+
+    storageWorker StorageWorker @relation(fields: [storageWorkerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([storageWorkerId, dt])
+    @@map("storage_workers_usages")
+}
